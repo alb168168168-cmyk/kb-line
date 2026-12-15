@@ -40,7 +40,7 @@ main{width:100%;max-width:440px;padding:28px 18px calc(28px + env(safe-area-inse
   <a class="btn" id="go" href="https://line.me/R/ti/p/%40641fvehp" rel="noopener">เปิด LINE เพิ่มเพื่อน</a>
 
   <div class="idbox">
-    <div class="lbl">LINE ID ของคุณ</div>
+    <div class="lbl">LINE ID ของเรา</div>
     <div class="idrow">
       <span class="id" id="lineid">@641fvehp</span>
       <button class="cp" id="cp" type="button">คัดลอก</button>
@@ -58,8 +58,8 @@ main{width:100%;max-width:440px;padding:28px 18px calc(28px + env(safe-area-inse
   var CONFIG = {
     // LINE IDs. "@xxxx" = official account. Personal IDs: use "~id" form (e.g. "~abc123") if the link needs it.
     // Used as-is when CLICK_ENDPOINT is empty (first one is used).
-    IDS: ["@641fvehp"],
-    // Server hook. Empty = no rotation, always IDS[0]. See README.md for the contract.
+    IDS: ["@641fvehp"],   // IDS[0] = fallback when endpoint empty/fails/times out
+    // Server hook, e.g. "https://<host>/api/next-line". Empty = no rotation, always IDS[0]. See README.md.
     CLICK_ENDPOINT: "",
     CLICK_TIMEOUT_MS: 1500
   };
@@ -76,19 +76,22 @@ main{width:100%;max-width:440px;padding:28px 18px calc(28px + env(safe-area-inse
   if (isIAB) document.body.className += " iab";
 
   var current = CONFIG.IDS[0];
+  var currentUrl = "";
   var claimed = false;
   var sid;
-  try { sid = sessionStorage.getItem("kb_sid") || ""; claimed = !!sessionStorage.getItem("kb_id"); if (claimed) current = sessionStorage.getItem("kb_id"); } catch(e){}
+  try { sid = sessionStorage.getItem("kb_sid") || ""; claimed = !!sessionStorage.getItem("kb_id"); if (claimed) { current = sessionStorage.getItem("kb_id"); currentUrl = sessionStorage.getItem("kb_url") || ""; } } catch(e){}
   if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); try { sessionStorage.setItem("kb_sid", sid); } catch(e){} }
 
   function displayId(id){ return String(id).replace(/^~/, ""); }
-  function webUrl(id){ return "https://line.me/R/ti/p/" + encodeURIComponent(id); }       // @ -> %40
+  function pathId(id){ id = String(id); return /^[@~]/.test(id) ? id : "~" + id; } // bare personal ID -> ~id
+  function webUrl(id){ return "https://line.me/R/ti/p/" + encodeURIComponent(pathId(id)); }       // @ -> %40
   function linkFor(id){
     var web = webUrl(id);
     if (isAndroid) {
-      return "intent://ti/p/" + encodeURIComponent(id) +
+      return "intent://ti/p/" + encodeURIComponent(pathId(id)) +
         "#Intent;scheme=line;package=jp.naver.line.android;S.browser_fallback_url=" + encodeURIComponent(web) + ";end";
     }
+    if (id === current && goodLineUrl(currentUrl)) return currentUrl; // server-provided https line.me URL (iOS/other)
     return web; // iOS and everything else
   }
   function render(){ btn.href = linkFor(current); idEl.textContent = displayId(current); }
@@ -100,27 +103,38 @@ main{width:100%;max-width:440px;padding:28px 18px calc(28px + env(safe-area-inse
 
   // Count a click on the server (once per visit) and get the assigned ID. Resolves with ID or null.
   var pending = null;
+  var ID_RE = /^[~@]?[A-Za-z0-9._-]{2,40}$/;
+  function getSrc(){
+    var m = location.search.match(/[?&]src=([^&#]*)/);
+    var v = m ? decodeURIComponent(m[1]) : "";
+    return /^[A-Za-z0-9_-]{1,20}$/.test(v) ? v : "fb";
+  }
+  function goodLineUrl(u){ return typeof u === "string" && /^https:\/\/line\.me\//.test(u); }
+  // Count a click on the server (once per visit) and get the assigned ID.
+  // GET <CLICK_ENDPOINT>?src=<src>&sid=<sid>  ->  {"line_id":"@xxx","url":"https://line.me/..."}  (legacy {"id":...} also accepted)
   function claim(){
     if (claimed || !CONFIG.CLICK_ENDPOINT) return Promise.resolve(null);
     if (pending) return pending;
     var url = CONFIG.CLICK_ENDPOINT + (CONFIG.CLICK_ENDPOINT.indexOf("?") < 0 ? "?" : "&") +
-      "sid=" + encodeURIComponent(sid) + "&c=" + encodeURIComponent((location.search.match(/[?&]c=([^&]+)/) || [])[1] || "");
+      "src=" + encodeURIComponent(getSrc()) + "&sid=" + encodeURIComponent(sid);
     pending = new Promise(function(resolve){
       var done = false;
       function fin(v){ if (!done) { done = true; resolve(v); } }
-      setTimeout(function(){ fin(null); }, CONFIG.CLICK_TIMEOUT_MS);
+      setTimeout(function(){ fin(null); }, CONFIG.CLICK_TIMEOUT_MS);   // timeout -> keep fallback ID
       try {
-        fetch(url, { method: "POST", keepalive: true, cache: "no-store" })
+        fetch(url, { method: "GET", cache: "no-store", credentials: "omit" })
           .then(function(r){ return r.json(); })
           .then(function(j){
-            var id = j && j.id;
-            if (typeof id === "string" && /^[~@]?[A-Za-z0-9._-]{2,40}$/.test(id)) {
-              current = id; claimed = true; try { sessionStorage.setItem("kb_id", id); } catch(e){}
+            var id = j && (j.line_id || j.id);
+            if (typeof id === "string" && ID_RE.test(id)) {
+              current = id; currentUrl = goodLineUrl(j.url) ? j.url : "";
+              claimed = true;
+              try { sessionStorage.setItem("kb_id", id); sessionStorage.setItem("kb_url", currentUrl); } catch(e){}
               render(); fin(id);
             } else fin(null);
           })
-          .catch(function(){ try { navigator.sendBeacon && navigator.sendBeacon(url); } catch(e){} fin(null); });
-      } catch(e) { try { navigator.sendBeacon && navigator.sendBeacon(url); } catch(e2){} fin(null); }
+          .catch(function(){ fin(null); });
+      } catch(e) { fin(null); }
     });
     return pending;
   }
