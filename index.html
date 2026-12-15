@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kubpay</title>
+<meta name="description" content="แอดไลน์ Kubpay เพื่อรับคำแนะนำการสมัครและเริ่มต้นใช้งาน">
+<meta property="og:title" content="Kubpay">
+<meta property="og:description" content="แอดไลน์ Kubpay เพื่อรับคำแนะนำการสมัครและเริ่มต้นใช้งาน">
+<meta property="og:type" content="website">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0b0b">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai","Sukhumvit Set",Tahoma,sans-serif;background:#0b0b0b;color:#f2e6c4;line-height:1.5;font-size:16px;display:flex;justify-content:center;-webkit-text-size-adjust:100%}
+main{width:100%;max-width:440px;padding:28px 18px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center}
+.brand{font-size:30px;font-weight:800;letter-spacing:1px;color:#d4af37;margin-bottom:4px}
+.sub{font-size:16px;color:#e8dcb4;margin-bottom:22px}
+.hint{display:none;width:100%;background:#fff3cd;color:#5c4300;border:2px solid #f0b400;border-radius:12px;padding:12px 14px;font-size:17px;font-weight:700;margin-bottom:18px;line-height:1.45}
+.iab .hint{display:block}
+.btn{display:block;width:100%;background:#06c755;color:#fff;text-decoration:none;font-size:22px;font-weight:800;padding:20px 12px;border-radius:16px;box-shadow:0 4px 14px rgba(6,199,85,.35);-webkit-tap-highlight-color:transparent}
+.btn:active{transform:scale(.98);background:#05b34c}
+.idbox{width:100%;margin-top:18px;background:#161616;border:1px solid #3a3217;border-radius:14px;padding:12px 14px}
+.lbl{font-size:14px;color:#b9ad86}
+.idrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.id{font-size:24px;font-weight:700;color:#d4af37;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;text-align:left}
+.cp{flex:none;border:1px solid #d4af37;background:transparent;color:#d4af37;border-radius:10px;padding:10px 16px;font-size:16px;font-weight:700;font-family:inherit}
+.cp.ok{background:#d4af37;color:#0b0b0b}
+.note{margin-top:20px;font-size:14px;color:#b9ad86}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">Kubpay</div>
+  <div class="sub">แอดไลน์เพื่อรับคำแนะนำการสมัครและเริ่มต้นใช้งาน</div>
+
+  <div class="hint" id="hint">เปิดไม่ได้ กดมุมขวาบน แล้วเลือกเปิดในเบราว์เซอร์</div>
+
+  <a class="btn" id="go" href="https://line.me/R/ti/p/%40641fvehp" rel="noopener">เปิด LINE เพิ่มเพื่อน</a>
+
+  <div class="idbox">
+    <div class="lbl">LINE ID ของคุณ</div>
+    <div class="idrow">
+      <span class="id" id="lineid">@641fvehp</span>
+      <button class="cp" id="cp" type="button">คัดลอก</button>
+    </div>
+  </div>
+
+  <div class="note">ไม่มีค่าสมัคร · ทีมงานจะอธิบายรายละเอียดทาง LINE</div>
+</main>
+
+<!-- Meta Pixel (optional): paste base code here, then uncomment the Contact event in track() below. -->
+
+<script>
+(function(){
+  // ================= CONFIG =================
+  var CONFIG = {
+    // LINE IDs. "@xxxx" = official account. Personal IDs: use "~id" form (e.g. "~abc123") if the link needs it.
+    // Used as-is when CLICK_ENDPOINT is empty (first one is used).
+    IDS: ["@641fvehp"],
+    // Server hook. Empty = no rotation, always IDS[0]. See README.md for the contract.
+    CLICK_ENDPOINT: "",
+    CLICK_TIMEOUT_MS: 1500
+  };
+  // ==========================================
+
+  var ua = navigator.userAgent || "";
+  var isAndroid = /Android/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  var isIAB = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|\bLine\//i.test(ua);
+
+  var btn = document.getElementById("go");
+  var idEl = document.getElementById("lineid");
+  var cpBtn = document.getElementById("cp");
+  if (isIAB) document.body.className += " iab";
+
+  var current = CONFIG.IDS[0];
+  var claimed = false;
+  var sid;
+  try { sid = sessionStorage.getItem("kb_sid") || ""; claimed = !!sessionStorage.getItem("kb_id"); if (claimed) current = sessionStorage.getItem("kb_id"); } catch(e){}
+  if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); try { sessionStorage.setItem("kb_sid", sid); } catch(e){} }
+
+  function displayId(id){ return String(id).replace(/^~/, ""); }
+  function webUrl(id){ return "https://line.me/R/ti/p/" + encodeURIComponent(id); }       // @ -> %40
+  function linkFor(id){
+    var web = webUrl(id);
+    if (isAndroid) {
+      return "intent://ti/p/" + encodeURIComponent(id) +
+        "#Intent;scheme=line;package=jp.naver.line.android;S.browser_fallback_url=" + encodeURIComponent(web) + ";end";
+    }
+    return web; // iOS and everything else
+  }
+  function render(){ btn.href = linkFor(current); idEl.textContent = displayId(current); }
+  render();
+
+  function track(){
+    // if (window.fbq) fbq('track', 'Contact');
+  }
+
+  // Count a click on the server (once per visit) and get the assigned ID. Resolves with ID or null.
+  var pending = null;
+  function claim(){
+    if (claimed || !CONFIG.CLICK_ENDPOINT) return Promise.resolve(null);
+    if (pending) return pending;
+    var url = CONFIG.CLICK_ENDPOINT + (CONFIG.CLICK_ENDPOINT.indexOf("?") < 0 ? "?" : "&") +
+      "sid=" + encodeURIComponent(sid) + "&c=" + encodeURIComponent((location.search.match(/[?&]c=([^&]+)/) || [])[1] || "");
+    pending = new Promise(function(resolve){
+      var done = false;
+      function fin(v){ if (!done) { done = true; resolve(v); } }
+      setTimeout(function(){ fin(null); }, CONFIG.CLICK_TIMEOUT_MS);
+      try {
+        fetch(url, { method: "POST", keepalive: true, cache: "no-store" })
+          .then(function(r){ return r.json(); })
+          .then(function(j){
+            var id = j && j.id;
+            if (typeof id === "string" && /^[~@]?[A-Za-z0-9._-]{2,40}$/.test(id)) {
+              current = id; claimed = true; try { sessionStorage.setItem("kb_id", id); } catch(e){}
+              render(); fin(id);
+            } else fin(null);
+          })
+          .catch(function(){ try { navigator.sendBeacon && navigator.sendBeacon(url); } catch(e){} fin(null); });
+      } catch(e) { try { navigator.sendBeacon && navigator.sendBeacon(url); } catch(e2){} fin(null); }
+    });
+    return pending;
+  }
+
+  btn.addEventListener("click", function(ev){
+    track();
+    if (!CONFIG.CLICK_ENDPOINT || claimed) return; // plain link navigation, no delay
+    ev.preventDefault();
+    claim().then(function(){ pending = null; window.location.href = btn.href; });
+  });
+
+  function legacyCopy(text){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+    var ok = false; try { ok = document.execCommand("copy"); } catch(e){}
+    document.body.removeChild(ta); return ok;
+  }
+  function copyText(text){
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function(){ return true; }, function(){ return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  var cpTimer;
+  cpBtn.addEventListener("click", function(){
+    // Copy also "claims" an ID (counts once per visit), so the copied ID is the assigned one.
+    claim().then(function(){
+      return copyText(displayId(current));
+    }).then(function(ok){
+      cpBtn.textContent = ok ? "คัดลอกแล้ว" : "แตะอีกครั้งเพื่อคัดลอก";
+      cpBtn.className = "cp" + (ok ? " ok" : "");
+      clearTimeout(cpTimer);
+      cpTimer = setTimeout(function(){ cpBtn.textContent = "คัดลอก"; cpBtn.className = "cp"; }, 2000);
+    });
+  });
+})();
+</script>
+</body>
+</html>
